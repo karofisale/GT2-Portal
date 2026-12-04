@@ -27,7 +27,7 @@ check('laTepHopLe: ảnh + PDF', F.laTepHopLe('image/png') && F.laTepHopLe('appl
 check('menu admin có việc admin + kế hoạch + kế toán + cài đặt', ['hvAdmin', 'keHoach', 'keToan', 'caiDat'].every((k) => F.menuTheoVai('admin').some((m) => m.key === k)));
 check('menu planner: kế hoạch + cài đặt, không có việc admin / kế toán', (() => { const k = F.menuTheoVai('planner').map((m) => m.key); return k.includes('keHoach') && k.includes('caiDat') && !k.includes('hvAdmin') && !k.includes('keToan'); })());
 check('menu kế toán: DO, không có kế hoạch', (() => { const k = F.menuTheoVai('account').map((m) => m.key); return k.includes('keToan') && !k.includes('keHoach'); })());
-check('menu viewer chỉ xem: công nợ + trả hàng + tất cả đơn + theo mã + báo cáo kênh', F.menuTheoVai('viewer').map((m) => m.key).join() === 'congNo,traHang,tatCaDon,theoMa,baoCao');
+check('menu viewer chỉ xem: công nợ + trả hàng + tất cả đơn + theo mã + báo cáo kênh', F.menuTheoVai('viewer').map((m) => m.key).join() === 'congNo,traHang,tatCaDon,theoMa,tonKho,baoCao');
 check('menu Báo cáo kênh: nội bộ trừ Kho / QC; khách không có', ['admin', 'planner', 'account', 'viewer'].every((r) => F.menuTheoVai(r).some((m) => m.key === 'baoCao'))
   && !F.menuTheoVai('qc').some((m) => m.key === 'baoCao') && !F.menuTheoVai('partner', 'nskx').some((m) => m.key === 'baoCao'));
 check('laNoiBo / laKhach', F.laNoiBo('planner') && !F.laNoiBo('partner') && F.laKhach('dealer') && !F.laKhach('admin'));
@@ -51,6 +51,14 @@ const bx = X.bangXuat([{ key: 'ma', nhan: 'Mã' }, { key: 'sl', nhan: 'SL', kieu
   [{ ma: 'A', sl: '3', ngay: '2026-11-16 08:30' }, { ma: 'B', sl: '', ngay: 'lạ' }]);
 check('bangXuat: tiêu đề, số, ngày -> Date, ô rỗng, cột tính', bx.aoa[0].join() === 'Mã,SL,Ngày,Tính' && bx.aoa[1][1] === 3 && bx.aoa[1][2] instanceof Date && bx.aoa[1][2].getHours() === 8 && bx.aoa[1][2].getDate() === 16
   && bx.aoa[2][1] === null && bx.aoa[2][2] === 'lạ' && bx.aoa[1][3] === 6 && bx.kieu[1] === 'so');
+check('menu Tồn kho: mọi vai nội bộ có, khách không', ['admin', 'planner', 'account', 'qc', 'viewer'].every((r) => F.menuTheoVai(r).some((m) => m.key === 'tonKho'))
+  && !F.menuTheoVai('partner', 'nskx').some((m) => m.key === 'tonKho') && !F.menuTheoVai('dealer', 'dai_ly').some((m) => m.key === 'tonKho'));
+{
+  const ds = [{ sku: '1001', name: 'Máy lọc A', category: 'Máy', tong: 5 }, { sku: '2002', name: 'Lõi B', category: 'Lõi', tong: 0 }, { sku: '3003', name: 'Lõi C', category: 'Lõi', tong: 2 }];
+  check('locTonKho theo chữ (mã / tên, không phân biệt hoa thường)', F.locTonKho(ds, { q: 'lõi' }).length === 2 && F.locTonKho(ds, { q: '1001' })[0].sku === '1001');
+  check('locTonKho theo nhóm + tình trạng', F.locTonKho(ds, { nhom: 'Lõi', tinhTrang: 'coTon' }).map((x) => x.sku).join() === '3003' && F.locTonKho(ds, { tinhTrang: 'het' }).map((x) => x.sku).join() === '2002');
+  check('gioVN: đổi sang giờ Việt Nam', F.gioVN('2026-12-02T05:41:32Z') === '02/12/2026 12:41' && F.gioVN('') === '');
+}
 check('tenTepExcel: bỏ ký tự cấm, thêm ngày', X.tenTepExcel('Đơn: GT2/11', '2026-11-16') === 'Đơn- GT2-11_2026-11-16.xlsx');
 
 console.log('\n' + (fail ? 'THẤT BẠI' : 'ĐẠT') + ': ' + pass + ' đạt, ' + fail + ' lỗi');

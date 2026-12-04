@@ -38,9 +38,26 @@ export function menuTheoVai(role, loai) {
   if (role === 'admin' || role === 'viewer') m.push({ key: 'traHang', nhan: 'Trả hàng 3T' });
   m.push({ key: 'tatCaDon', nhan: 'Tất cả đơn' });
   m.push({ key: 'theoMa', nhan: 'Theo mã hàng' });
+  m.push({ key: 'tonKho', nhan: 'Tồn kho' });
   if (role !== 'qc') m.push({ key: 'baoCao', nhan: 'Báo cáo kênh' });
   if (role === 'admin' || role === 'planner') m.push({ key: 'caiDat', nhan: 'Danh mục & cài đặt' });
   return m;
+}
+
+/** Màn Tồn kho: lọc theo chữ (mã / tên), nhóm hàng, tình trạng ('coTon' | 'het' | ''). */
+export function locTonKho(items, { q, nhom, tinhTrang } = {}) {
+  const t = String(q || '').trim().toLowerCase();
+  return (items || []).filter((x) => (!t || String(x.sku).toLowerCase().includes(t) || String(x.name || '').toLowerCase().includes(t))
+    && (!nhom || (x.category || '') === nhom)
+    && (tinhTrang === 'coTon' ? x.tong > 0 : tinhTrang === 'het' ? !(x.tong > 0) : true));
+}
+
+/** ISO -> 'dd/mm/yyyy HH:mm' giờ Việt Nam ('' nếu rỗng). */
+export function gioVN(iso) {
+  if (!iso) return '';
+  const d = new Date(new Date(iso).getTime() + 7 * 3600 * 1000);
+  if (isNaN(d.getTime())) return '';
+  return fmtNgay(d.toISOString().slice(0, 10)) + ' ' + d.toISOString().slice(11, 16);
 }
 
 /** Tone -> class CSS của huy hiệu trạng thái. */

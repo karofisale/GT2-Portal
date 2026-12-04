@@ -13,6 +13,7 @@ import CaiDat from './views/CaiDat';
 import CongNo from './views/CongNo';
 import TraHang from './views/TraHang';
 import BaoCao from './views/BaoCao';
+import TonKho from './views/TonKho';
 import Chuong from './views/ThongBao';
 
 export default function App() {
@@ -77,6 +78,7 @@ function Man({ tab, me, chuyen }) {
     case 'congNo': return <CongNo me={me} />;
     case 'traHang': return <TraHang me={me} />;
     case 'baoCao': return <BaoCao />;
+    case 'tonKho': return <TonKho />;
     default: return laKhach(me.role) ? <DatHang me={me} onXong={() => chuyen('donCuaToi')} /> : <DonList me={me} />;
   }
 }
