@@ -58,18 +58,25 @@ export const PHAM_VI_NHA_MAY = '__nha_may';
 
 /**
  * Kho thuộc phạm vi đang chọn ở màn Tồn kho (10/12/2026): '' = mọi kho; PHAM_VI_NHA_MAY = kho nhà máy;
- * mã đối tác = kho riêng của đối tác đó (kể cả kho đang tắt — vẫn hiện cột, nhưng không cộng, như cột "Kho riêng").
+ * mã chủ kho của một đối tác = kho nhà máy + kho riêng của chủ kho đó (kể cả kho đang tắt — vẫn hiện cột, nhưng không cộng).
  */
 export function khoTheoPhamVi(kho, phamVi) {
   if (!phamVi) return kho || [];
-  return (kho || []).filter((k) => (phamVi === PHAM_VI_NHA_MAY ? k.loai === 'nha_may' : k.loai === 'rieng' && k.doiTac === phamVi));
+  return (kho || []).filter((k) => k.loai === 'nha_may' || (phamVi !== PHAM_VI_NHA_MAY && k.loai === 'rieng' && k.doiTac === phamVi));
 }
 
-/** Gắn `dt` = tồn của đối tác `code` (cộng các kho riêng ĐANG DÙNG của đối tác) vào từng mã; code rỗng -> trả nguyên. */
-export function tonTheoDoiTac(items, kho, code) {
+/**
+ * Mã GẮN với đối tác `code` (danh mục + giá riêng, server trả `dts`) kèm tồn cho đối tác:
+ *   dt = cộng các kho riêng ĐANG DÙNG của `chuKho` (đại lý -> BHT cha; 0 nếu chưa khai kho riêng); kd = nhaMay + dt (tồn đối tác có thể lấy).
+ * `loc` = false (server không đọc được danh mục) thì không lọc mã, chỉ tính tồn. code rỗng / nhà máy -> trả nguyên.
+ */
+export function tonTheoDoiTac(items, kho, chuKho, code, loc = true) {
   if (!code || code === PHAM_VI_NHA_MAY) return items || [];
-  const keys = (kho || []).filter((k) => k.loai === 'rieng' && k.active && k.doiTac === code).map((k) => k.plant + '|' + k.sloc);
-  return (items || []).map((x) => Object.assign({}, x, { dt: keys.reduce((a, k) => a + (Number(x.ton[k]) || 0), 0) }));
+  const keys = (kho || []).filter((k) => k.loai === 'rieng' && k.active && k.doiTac === chuKho).map((k) => k.plant + '|' + k.sloc);
+  return (items || []).filter((x) => !loc || (x.dts || []).indexOf(code) >= 0).map((x) => {
+    const dt = keys.reduce((a, k) => a + (Number(x.ton[k]) || 0), 0);
+    return Object.assign({}, x, { dt, kd: (Number(x.nhaMay) || 0) + dt });
+  });
 }
 
 /** Nhãn đối tác trong ô chọn: "NSKX · Nước Sạch Khí Xanh (1011827)". */

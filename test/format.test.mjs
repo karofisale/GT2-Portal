@@ -61,12 +61,16 @@ check('menu Tồn kho: mọi vai nội bộ có, khách không', ['admin', 'plan
   // 10/12/2026: Tồn kho chọn theo đối tác + 'cách đây'
   const KHO = [{ plant: 'P1', sloc: 'NM', loai: 'nha_may', doiTac: '', active: true }, { plant: 'P2', sloc: 'A1', loai: 'rieng', doiTac: 'D1', active: true },
     { plant: 'P2', sloc: 'A2', loai: 'rieng', doiTac: 'D1', active: false }, { plant: 'P2', sloc: 'B1', loai: 'rieng', doiTac: 'D2', active: true }, { plant: 'X', sloc: 'X', loai: 'chua_khai', doiTac: '', active: false }];
-  check('khoTheoPhamVi: tất cả / nhà máy / kho riêng của một đối tác (kể cả kho tắt)', F.khoTheoPhamVi(KHO, '').length === 5 && F.khoTheoPhamVi(KHO, F.PHAM_VI_NHA_MAY).map((k) => k.sloc).join() === 'NM' && F.khoTheoPhamVi(KHO, 'D1').map((k) => k.sloc).join() === 'A1,A2');
-  const IT = [{ sku: 'a', nhaMay: 5, tong: 12, ton: { 'P1|NM': 5, 'P2|A1': 3, 'P2|A2': 1, 'P2|B1': 3 } }, { sku: 'b', nhaMay: 2, tong: 4, ton: { 'P1|NM': 2, 'P2|B1': 2 } }];
-  const D1 = F.tonTheoDoiTac(IT, KHO, 'D1');
-  check('tonTheoDoiTac: cộng kho riêng ĐANG DÙNG của đối tác (A1 = 3, bỏ A2 đang tắt); không sửa mảng gốc', D1[0].dt === 3 && D1[1].dt === 0 && IT[0].dt === undefined, D1);
-  check('locTonKho theo tồn đối tác: còn hàng chỉ mã a, hết hàng mã b', F.locTonKho(D1, { tinhTrang: 'coTon', truong: 'dt' }).map((x) => x.sku).join() === 'a' && F.locTonKho(D1, { tinhTrang: 'het', truong: 'dt' }).map((x) => x.sku).join() === 'b');
-  check('tonTheoDoiTac: không chọn / chọn nhà máy -> trả nguyên', F.tonTheoDoiTac(IT, KHO, '') === IT && F.tonTheoDoiTac(IT, KHO, F.PHAM_VI_NHA_MAY) === IT);
+  check('khoTheoPhamVi: tất cả / nhà máy / nhà máy + kho riêng của một đối tác (kể cả kho tắt)', F.khoTheoPhamVi(KHO, '').length === 5 && F.khoTheoPhamVi(KHO, F.PHAM_VI_NHA_MAY).map((k) => k.sloc).join() === 'NM' && F.khoTheoPhamVi(KHO, 'D1').map((k) => k.sloc).join() === 'NM,A1,A2' && F.khoTheoPhamVi(KHO, 'D9').map((k) => k.sloc).join() === 'NM');
+  const IT = [{ sku: 'a', nhaMay: 5, tong: 12, dts: ['D1', 'DL'], ton: { 'P1|NM': 5, 'P2|A1': 3, 'P2|A2': 1, 'P2|B1': 3 } }, { sku: 'b', nhaMay: 0, tong: 2, dts: ['D1'], ton: { 'P2|B1': 2 } }, { sku: 'c', nhaMay: 9, tong: 9, dts: ['D2'], ton: { 'P1|NM': 9 } }];
+  const D1 = F.tonTheoDoiTac(IT, KHO, 'D1', 'D1');
+  check('tonTheoDoiTac: chỉ mã gắn với đối tác; dt = kho riêng ĐANG DÙNG (A1 = 3, bỏ A2 tắt); kd = nhà máy + dt; không sửa mảng gốc', D1.map((x) => x.sku).join() === 'a,b' && D1[0].dt === 3 && D1[0].kd === 8 && D1[1].dt === 0 && D1[1].kd === 0 && IT[0].dt === undefined, D1);
+  const DL = F.tonTheoDoiTac(IT, KHO, 'D1', 'DL');
+  check('đại lý: lọc theo mã của đại lý, tính tồn ở kho của chủ kho (BHT cha D1)', DL.map((x) => x.sku).join() === 'a' && DL[0].dt === 3, DL);
+  const D9 = F.tonTheoDoiTac(IT, KHO, 'D9', 'D2');
+  check('đối tác không có kho riêng: dt = 0, kd = tồn nhà máy', D9.map((x) => x.sku + ':' + x.dt + ':' + x.kd).join() === 'c:0:9');
+  check('locTonKho theo tồn đối tác (kd): còn hàng a, hết b', F.locTonKho(D1, { tinhTrang: 'coTon', truong: 'kd' }).map((x) => x.sku).join() === 'a' && F.locTonKho(D1, { tinhTrang: 'het', truong: 'kd' }).map((x) => x.sku).join() === 'b');
+  check('tonTheoDoiTac: không chọn / nhà máy -> trả nguyên; loc=false (server lỗi danh mục) -> không lọc mã', F.tonTheoDoiTac(IT, KHO, '', '') === IT && F.tonTheoDoiTac(IT, KHO, '', F.PHAM_VI_NHA_MAY) === IT && F.tonTheoDoiTac(IT, KHO, 'D1', 'D1', false).length === 3);
   check('nhanDoiTacKho', F.nhanDoiTacKho({ code: '1011827', ten: 'Nước Sạch', loai: 'nskx' }) === 'NSKX · Nước Sạch (1011827)' && F.nhanDoiTacKho({ code: 'X1', ten: '', loai: '' }) === 'Đối tác (X1)');
   const B = Date.parse('2026-12-10T07:00:00Z');
   check('cachDay: vừa xong / phút / giờ / ngày', F.cachDay('2026-12-10T06:59:50Z', B) === 'vừa xong' && F.cachDay('2026-12-10T06:50:00Z', B) === 'cách đây 10 phút' && F.cachDay('2026-12-10T04:00:00Z', B) === 'cách đây 3 giờ' && F.cachDay('2026-12-07T07:00:00Z', B) === 'cách đây 3 ngày' && F.cachDay('', B) === '');
