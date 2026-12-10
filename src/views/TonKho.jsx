@@ -13,6 +13,8 @@ const TONE_LOAI_KHO = { nha_may: 'blue', rieng: 'emerald', chua_khai: 'amber' };
  * Nhà máy = cộng các kho loại nhà máy đang dùng; Riêng = cộng kho riêng của các đối tác (NSKX / BHT...). Kho chưa khai chỉ vào cột Tổng.
  * 10/12/2026: ô "Đối tác" — chọn một đối tác thì chỉ hiện kho riêng của đối tác đó + cột tồn của đối tác (Còn / Hết tính theo cột này);
  * "Chỉ kho nhà máy" thì chỉ các kho nhà máy. Ngày giờ cập nhật tồn SAP hiện rõ ở đầu màn (kèm "cách đây …").
+ * Danh sách gồm mọi đối tác (NSKX, 3T, BHT, đại lý); đại lý tính theo kho riêng của BHT cha (`chuKho`, cùng quy tắc màn đặt hàng);
+ * đối tác chưa khai kho riêng (`soKho` = 0) thì báo rõ, tồn đối tác = 0 và vẫn có cột Nhà máy để tham khảo.
  */
 export default function TonKho() {
   const [tatCa, setTatCa] = useState(false);
@@ -30,12 +32,14 @@ export default function TonKho() {
   const laNhaMay = phamVi === PHAM_VI_NHA_MAY;
   // Đối tác đã chọn không còn trong danh sách (vd tải lại sau khi tắt kho) -> coi như "Tất cả kho".
   const pv = laNhaMay || dtChon ? phamVi : '';
+  const chu = dtChon ? dtChon.chuKho || dtChon.code : pv;   // mã chủ kho riêng dùng để tính tồn (đại lý -> BHT cha)
+  const laDaiLy = !!(dtChon && dtChon.loai === 'dai_ly' && dtChon.cha);
   const truong = laNhaMay ? 'nhaMay' : dtChon ? 'dt' : 'tong';
   const nhanCot = laNhaMay ? 'Nhà máy' : dtChon ? 'Tồn ' + (dtChon.ten || dtChon.code) : '';
 
-  const khoCot = useMemo(() => (d ? khoTheoPhamVi(d.kho, pv).filter((k) => k.coTon) : []), [d, pv]);
-  const khoTrong = useMemo(() => (d ? khoTheoPhamVi(d.kho, pv).filter((k) => !k.coTon && k.active) : []), [d, pv]);
-  const items = useMemo(() => (d ? tonTheoDoiTac(d.items, d.kho, pv) : []), [d, pv]);
+  const khoCot = useMemo(() => (d ? khoTheoPhamVi(d.kho, chu).filter((k) => k.coTon) : []), [d, chu]);
+  const khoTrong = useMemo(() => (d ? khoTheoPhamVi(d.kho, chu).filter((k) => !k.coTon && k.active) : []), [d, chu]);
+  const items = useMemo(() => (d ? tonTheoDoiTac(d.items, d.kho, chu) : []), [d, chu]);
   const nhoms = useMemo(() => (d ? [...new Set(d.items.map((x) => x.category || ''))].sort() : []), [d]);
   const loc = useMemo(() => locTonKho(items, { q, nhom, tinhTrang, truong }), [items, q, nhom, tinhTrang, truong]);
   const tongLoc = useMemo(() => loc.reduce((a, x) => ({ nhaMay: a.nhaMay + x.nhaMay, rieng: a.rieng + x.rieng, tong: a.tong + x.tong, dt: a.dt + (x.dt || 0) }), { nhaMay: 0, rieng: 0, tong: 0, dt: 0 }), [loc]);
@@ -77,7 +81,7 @@ export default function TonKho() {
           <select value={pv} onChange={(e) => doiPhamVi(e.target.value)}>
             <option value="">Tất cả kho</option>
             <option value={PHAM_VI_NHA_MAY}>Chỉ kho nhà máy</option>
-            {doiTacs.map((x) => <option key={x.code} value={x.code}>{nhanDoiTacKho(x)}</option>)}
+            {doiTacs.map((x) => <option key={x.code} value={x.code}>{(x.loai === 'dai_ly' && x.cha ? '↳ ' : '') + nhanDoiTacKho(x) + (x.soKho ? '' : ' — chưa có kho riêng')}</option>)}
           </select>
         </Field>
         <Field label="Tìm mã / tên"><input value={q} onChange={(e) => { setQ(e.target.value); setSoDong(TRANG); }} placeholder="VD: 1001 hoặc lõi" /></Field>
@@ -92,7 +96,9 @@ export default function TonKho() {
 
       {t.loading && !d ? <Spinner /> : t.error ? <Loi onRetry={t.reload}>{t.error}</Loi> : d && (
         <>
-          {dtChon && !khoTheoPhamVi(d.kho, pv).some((k) => k.active) && <div className="notice warn">Đối tác này chưa có kho riêng nào đang dùng trong danh mục kho.</div>}
+          {laDaiLy && <div className="notice">Đại lý dùng chung kho riêng của BHT cha <b>{dtChon.chaTen || dtChon.cha}</b> ({dtChon.cha}) — số dưới đây là tồn ở kho của BHT đó.</div>}
+          {dtChon && !khoTheoPhamVi(d.kho, chu).some((k) => k.active) && (
+            <div className="notice warn">{laDaiLy ? 'BHT cha “' + (dtChon.chaTen || dtChon.cha) + '” (' + dtChon.cha + ')' : nhanDoiTacKho(dtChon)} chưa có kho riêng nào đang dùng trong danh mục kho, nên tồn đối tác = 0 (cột Nhà máy để tham khảo). Admin khai kho riêng ở "Danh mục & cài đặt" → Kho.</div>)}
           <p className="small">
             {dtChon ? <><b>{nhanDoiTacKho(dtChon)}</b> · </> : laNhaMay ? <><b>Chỉ kho nhà máy</b> · </> : null}
             <b>{fmtNum(items.length)}</b> mã · còn hàng <b>{fmtNum(soCoTon)}</b> · hết <b>{fmtNum(items.length - soCoTon)}</b>
