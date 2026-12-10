@@ -45,11 +45,49 @@ export function menuTheoVai(role, loai) {
 }
 
 /** Màn Tồn kho: lọc theo chữ (mã / tên), nhóm hàng, tình trạng ('coTon' | 'het' | ''). */
-export function locTonKho(items, { q, nhom, tinhTrang } = {}) {
+export function locTonKho(items, { q, nhom, tinhTrang, truong } = {}) {
   const t = String(q || '').trim().toLowerCase();
+  const f = truong || 'tong';   // 10/12/2026: chọn đối tác / nhà máy thì "còn / hết" tính theo tồn của phạm vi đó
   return (items || []).filter((x) => (!t || String(x.sku).toLowerCase().includes(t) || String(x.name || '').toLowerCase().includes(t))
     && (!nhom || (x.category || '') === nhom)
-    && (tinhTrang === 'coTon' ? x.tong > 0 : tinhTrang === 'het' ? !(x.tong > 0) : true));
+    && (tinhTrang === 'coTon' ? x[f] > 0 : tinhTrang === 'het' ? !(x[f] > 0) : true));
+}
+
+/** Giá trị ô "Đối tác" của màn Tồn kho chỉ xem kho nhà máy. */
+export const PHAM_VI_NHA_MAY = '__nha_may';
+
+/**
+ * Kho thuộc phạm vi đang chọn ở màn Tồn kho (10/12/2026): '' = mọi kho; PHAM_VI_NHA_MAY = kho nhà máy;
+ * mã đối tác = kho riêng của đối tác đó (kể cả kho đang tắt — vẫn hiện cột, nhưng không cộng, như cột "Kho riêng").
+ */
+export function khoTheoPhamVi(kho, phamVi) {
+  if (!phamVi) return kho || [];
+  return (kho || []).filter((k) => (phamVi === PHAM_VI_NHA_MAY ? k.loai === 'nha_may' : k.loai === 'rieng' && k.doiTac === phamVi));
+}
+
+/** Gắn `dt` = tồn của đối tác `code` (cộng các kho riêng ĐANG DÙNG của đối tác) vào từng mã; code rỗng -> trả nguyên. */
+export function tonTheoDoiTac(items, kho, code) {
+  if (!code || code === PHAM_VI_NHA_MAY) return items || [];
+  const keys = (kho || []).filter((k) => k.loai === 'rieng' && k.active && k.doiTac === code).map((k) => k.plant + '|' + k.sloc);
+  return (items || []).map((x) => Object.assign({}, x, { dt: keys.reduce((a, k) => a + (Number(x.ton[k]) || 0), 0) }));
+}
+
+/** Nhãn đối tác trong ô chọn: "NSKX · Nước Sạch Khí Xanh (1011827)". */
+export function nhanDoiTacKho(d) {
+  if (!d) return '';
+  const loai = NHAN_LOAI[d.loai] || '';
+  return (loai ? loai + ' · ' : '') + (d.ten || 'Đối tác') + ' (' + d.code + ')';
+}
+
+/** "cách đây 5 phút" / "2 giờ" / "3 ngày" so với `bay` (ms, mặc định bây giờ); '' nếu không đọc được. */
+export function cachDay(iso, bay) {
+  const t = new Date(iso).getTime();
+  if (!iso || isNaN(t)) return '';
+  const phut = Math.max(0, Math.round(((bay === undefined ? Date.now() : bay) - t) / 60000));
+  if (phut < 1) return 'vừa xong';
+  if (phut < 60) return 'cách đây ' + phut + ' phút';
+  if (phut < 48 * 60) return 'cách đây ' + Math.round(phut / 60) + ' giờ';
+  return 'cách đây ' + Math.round(phut / 1440) + ' ngày';
 }
 
 /** ISO -> 'dd/mm/yyyy HH:mm' giờ Việt Nam ('' nếu rỗng). */

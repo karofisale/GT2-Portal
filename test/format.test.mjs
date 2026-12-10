@@ -58,6 +58,18 @@ check('menu Tồn kho: mọi vai nội bộ có, khách không', ['admin', 'plan
   check('locTonKho theo chữ (mã / tên, không phân biệt hoa thường)', F.locTonKho(ds, { q: 'lõi' }).length === 2 && F.locTonKho(ds, { q: '1001' })[0].sku === '1001');
   check('locTonKho theo nhóm + tình trạng', F.locTonKho(ds, { nhom: 'Lõi', tinhTrang: 'coTon' }).map((x) => x.sku).join() === '3003' && F.locTonKho(ds, { tinhTrang: 'het' }).map((x) => x.sku).join() === '2002');
   check('gioVN: đổi sang giờ Việt Nam', F.gioVN('2026-12-02T05:41:32Z') === '02/12/2026 12:41' && F.gioVN('') === '');
+  // 10/12/2026: Tồn kho chọn theo đối tác + 'cách đây'
+  const KHO = [{ plant: 'P1', sloc: 'NM', loai: 'nha_may', doiTac: '', active: true }, { plant: 'P2', sloc: 'A1', loai: 'rieng', doiTac: 'D1', active: true },
+    { plant: 'P2', sloc: 'A2', loai: 'rieng', doiTac: 'D1', active: false }, { plant: 'P2', sloc: 'B1', loai: 'rieng', doiTac: 'D2', active: true }, { plant: 'X', sloc: 'X', loai: 'chua_khai', doiTac: '', active: false }];
+  check('khoTheoPhamVi: tất cả / nhà máy / kho riêng của một đối tác (kể cả kho tắt)', F.khoTheoPhamVi(KHO, '').length === 5 && F.khoTheoPhamVi(KHO, F.PHAM_VI_NHA_MAY).map((k) => k.sloc).join() === 'NM' && F.khoTheoPhamVi(KHO, 'D1').map((k) => k.sloc).join() === 'A1,A2');
+  const IT = [{ sku: 'a', nhaMay: 5, tong: 12, ton: { 'P1|NM': 5, 'P2|A1': 3, 'P2|A2': 1, 'P2|B1': 3 } }, { sku: 'b', nhaMay: 2, tong: 4, ton: { 'P1|NM': 2, 'P2|B1': 2 } }];
+  const D1 = F.tonTheoDoiTac(IT, KHO, 'D1');
+  check('tonTheoDoiTac: cộng kho riêng ĐANG DÙNG của đối tác (A1 = 3, bỏ A2 đang tắt); không sửa mảng gốc', D1[0].dt === 3 && D1[1].dt === 0 && IT[0].dt === undefined, D1);
+  check('locTonKho theo tồn đối tác: còn hàng chỉ mã a, hết hàng mã b', F.locTonKho(D1, { tinhTrang: 'coTon', truong: 'dt' }).map((x) => x.sku).join() === 'a' && F.locTonKho(D1, { tinhTrang: 'het', truong: 'dt' }).map((x) => x.sku).join() === 'b');
+  check('tonTheoDoiTac: không chọn / chọn nhà máy -> trả nguyên', F.tonTheoDoiTac(IT, KHO, '') === IT && F.tonTheoDoiTac(IT, KHO, F.PHAM_VI_NHA_MAY) === IT);
+  check('nhanDoiTacKho', F.nhanDoiTacKho({ code: '1011827', ten: 'Nước Sạch', loai: 'nskx' }) === 'NSKX · Nước Sạch (1011827)' && F.nhanDoiTacKho({ code: 'X1', ten: '', loai: '' }) === 'Đối tác (X1)');
+  const B = Date.parse('2026-12-10T07:00:00Z');
+  check('cachDay: vừa xong / phút / giờ / ngày', F.cachDay('2026-12-10T06:59:50Z', B) === 'vừa xong' && F.cachDay('2026-12-10T06:50:00Z', B) === 'cách đây 10 phút' && F.cachDay('2026-12-10T04:00:00Z', B) === 'cách đây 3 giờ' && F.cachDay('2026-12-07T07:00:00Z', B) === 'cách đây 3 ngày' && F.cachDay('', B) === '');
 }
 check('tenTepExcel: bỏ ký tự cấm, thêm ngày', X.tenTepExcel('Đơn: GT2/11', '2026-11-16') === 'Đơn- GT2-11_2026-11-16.xlsx');
 
